@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>کتابخانه مدرسه</title>
+  <style>
+    body {
+      font-family: "B Nazanin", "IRANSans", sans-serif;
+      background-color: #f5f5f5;
+      margin: 0;
+      padding: 0;
+    }
+    header {
+      background-color: #2196F3;
+      color: white;
+      text-align: center;
+      padding: 1.2rem;
+      font-size: 1.6rem;
+    }
+    .tabs {
+      text-align: center;
+      padding: 1rem;
+      background-color: #e3f2fd;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .tabs button {
+      margin: 0 5px;
+      padding: 8px 15px;
+      font-size: 1rem;
+      border: none;
+      border-radius: 6px;
+      background-color: #bbdefb;
+      cursor: pointer;
+      transition: background 0.3s;
+      display: inline-block;
+    }
+    .tabs button:hover {
+      background-color: #90caf9;
+    }
+    .tabs button.active {
+      background-color: #2196F3;
+      color: white;
+      font-weight: bold;
+    }
+
+    .search-box {
+      text-align: center;
+      padding: 1rem;
+      background-color: #e3f2fd;
+    }
+    .search-box input {
+      width: 80%;
+      max-width: 500px;
+      padding: 10px 15px;
+      font-size: 1.1rem;
+      border: 1px solid #90caf9;
+      border-radius: 6px;
+      outline: none;
+      direction: rtl;
+    }
+
+    .books-list {
+      padding: 1.5rem;
+    }
+    .books-list ul {
+      list-style-type: none;
+      padding: 0;
+    }
+    .books-list li {
+      background: white;
+      margin: 0.5rem 0;
+      padding: 12px;
+      border-radius: 6px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .book-shelf {
+      background: #e3f2fd;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 0.9rem;
+      margin-left: 10px;
+      color: #1565c0;
+    }
+    .no-result {
+      text-align: center;
+      color: #888;
+      padding: 1.5rem;
+      font-size: 1.1rem;
+    }
+
+    .admin-link {
+      position: fixed;
+      bottom: 15px;
+      right: 15px;
+      background-color: #e0e0e0;
+      color: #666;
+      font-size: 0.85rem;
+      padding: 6px 12px;
+      border-radius: 4px;
+      text-decoration: none;
+      opacity: 0.7;
+      transition: opacity 0.3s;
+      z-index: 1000;
+    }
+    .admin-link:hover {
+      opacity: 1 !important;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    سلام دانش‌آموزان عزیز
+  </header>
+
+  <div class="tabs" id="tabs-container">
+    <!-- تب‌ها به صورت داینامیک اینجا اضافه می‌شوند -->
+  </div>
+
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="نام کتاب را جستجو کنید..." oninput="filterBooks()" />
+  </div>
+
+  <div class="books-list">
+    <ul id="bookList"></ul>
+  </div>
+
+  <a href="admin-login.html" class="admin-link">
+    ورود ادمین
+  </a>
+
+  <script>
+    let libraryData = { shelves: [], books: [] };
+    let currentView = 1; // ID قفسه "همه کتاب‌ها"
+
+    // بارگذاری داده‌ها از books.json بدون استفاده از کش
+    async function loadLibraryData() {
+      try {
+        const response = await fetch('books.json', {
+          method: 'GET',
+          cache: 'no-store' // جلوگیری از کش مرورگر
+        });
+
+        if (!response.ok) {
+          throw new Error(`خطا در بارگذاری: ${response.status}`);
+        }
+
+        libraryData = await response.json();
+
+        // اطمینان از وجود قفسه "همه کتاب‌ها"
+        const allShelfExists = libraryData.shelves.some(s => s.id === 1);
+        if (!allShelfExists) {
+          libraryData.shelves.unshift({ id: 1, name: "همه کتاب‌ها", isSpecial: true });
+        }
+      } catch (error) {
+        console.error('خطا در بارگذاری books.json:', error);
+        // داده‌های پیش‌فرض در صورت خطا
+        libraryData = {
+          shelves: [
+            { id: 1, name: "همه کتاب‌ها", isSpecial: true },
+            { id: 2, name: "H1" },
+            { id: 3, name: "H2" },
+            { id: 4, name: "H3" },
+            { id: 5, name: "H4" },
+            { id: 6, name: "N1" },
+            { id: 7, name: "N2" },
+            { id: 8, name: "N3" }
+          ],
+          books: [
+            { id: 1, title: "تاتار", shelfId: 2 },
+            { id: 2, title: "شاهنامه", shelfId: 4 },
+            { id: 3, title: "گلستان", shelfId: 4 },
+            { id: 4, title: "ماجراهای گربه سیاه", shelfId: 4 },
+            { id: 5, title: "دن کیشوت", shelfId: 8 },
+            { id: 6, title: "کلیله و دمنه", shelfId: 3 },
+            { id: 7, title: "سفر به مرکز زمین", shelfId: 4 },
+            { id: 8, title: "سفر مرکز زمین", shelfId: 6 }
+          ]
+        };
+      }
+    }
+
+    function renderTabs() {
+      const tabsContainer = document.getElementById('tabs-container');
+      tabsContainer.innerHTML = '';
+      
+      libraryData.shelves.forEach(shelf => {
+        const btn = document.createElement('button');
+        btn.textContent = shelf.name;
+        btn.className = currentView === shelf.id ? 'active' : '';
+        btn.onclick = () => switchTab(shelf.id);
+        tabsContainer.appendChild(btn);
+      });
+    }
+
+    function switchTab(shelfId) {
+      currentView = shelfId;
+      renderTabs();
+      filterBooks();
+    }
+
+    function filterBooks() {
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const list = document.getElementById('bookList');
+      list.innerHTML = '';
+
+      let booksToShow = currentView === 1
+        ? libraryData.books
+        : libraryData.books.filter(book => book.shelfId === currentView);
+
+      if (query) {
+        booksToShow = booksToShow.filter(book =>
+          book.title.toLowerCase().includes(query)
+        );
+      }
+
+      if (booksToShow.length === 0) {
+        const li = document.createElement('li');
+        li.className = 'no-result';
+        li.textContent = 'کتابی یافت نشد.';
+        list.appendChild(li);
+        return;
+      }
+
+      booksToShow.forEach(book => {
+        const shelf = libraryData.shelves.find(s => s.id === book.shelfId);
+        const shelfName = shelf ? shelf.name : 'نامشخص';
+
+        const li = document.createElement('li');
+        li.innerHTML = `
+          <span>
+            ${book.title}
+            <span class="book-shelf">${shelfName}</span>
+          </span>
+        `;
+        list.appendChild(li);
+      });
+    }
+
+    // راه‌اندازی اولیه
+    window.onload = async function () {
+      await loadLibraryData();
+      renderTabs();
+      filterBooks();
+    };
+  </script>
+
+</body>
+</html>
